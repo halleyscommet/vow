@@ -31,10 +31,13 @@ jobs:
             exit 1
           fi
           mvn -B package
+          # a copy with a fixed name, so releases/latest/download/VowSMPPlugin.jar always points at the newest build
+          cp "target/VowSMPPlugin-${GITHUB_REF_NAME#v}.jar" target/VowSMPPlugin.jar
 
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             target/VowSMPPlugin-*.jar
+            target/VowSMPPlugin.jar
             target/VowResourcePack.zip
           generate_release_notes: true
