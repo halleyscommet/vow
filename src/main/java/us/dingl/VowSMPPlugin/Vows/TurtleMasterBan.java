@@ -81,7 +81,7 @@ public final class TurtleMasterBan implements Listener {
     /// standing in someone else's lingering cloud
     @EventHandler(ignoreCancelled = true)
     public void onCloud(AreaEffectCloudApplyEvent event) {
-        if (TURTLE_MASTER.contains(event.getEntity().getBasePotionType())) {
+        if (isTurtleMaster(event.getEntity().getBasePotionType())) {
             event.getAffectedEntities().removeIf(this::isBanned);
         }
     }
@@ -90,7 +90,7 @@ public final class TurtleMasterBan implements Listener {
     /// Fires before the arrow lands, so the effect is never applied.
     @EventHandler(ignoreCancelled = true)
     public void onArrowHit(ProjectileHitEvent event) {
-        if (event.getEntity() instanceof Arrow arrow && TURTLE_MASTER.contains(arrow.getBasePotionType())
+        if (event.getEntity() instanceof Arrow arrow && isTurtleMaster(arrow.getBasePotionType())
                 && event.getHitEntity() instanceof LivingEntity hit && isBanned(hit)) {
             arrow.setBasePotionType(null);
         }
@@ -102,6 +102,11 @@ public final class TurtleMasterBan implements Listener {
 
     private static boolean isTurtleMaster(ItemStack item) {
         return item != null && item.getItemMeta() instanceof PotionMeta meta
-                && TURTLE_MASTER.contains(meta.getBasePotionType());
+                && isTurtleMaster(meta.getBasePotionType());
+    }
+
+    /// plain arrows and custom potions have no base type, and Set.of(...).contains(null) throws
+    private static boolean isTurtleMaster(PotionType type) {
+        return type != null && TURTLE_MASTER.contains(type);
     }
 }
