@@ -11,6 +11,7 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import us.dingl.VowSMPPlugin.Bounty.BountyManager;
 import us.dingl.VowSMPPlugin.Commands.GearCommand;
+import us.dingl.VowSMPPlugin.Commands.TrackerCommand;
 import us.dingl.VowSMPPlugin.Commands.LivesCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.MythicsSubCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.BlinkSubCommand;
@@ -23,6 +24,7 @@ import us.dingl.VowSMPPlugin.Guis.GearMenu;
 import us.dingl.VowSMPPlugin.Guis.HeadCache;
 import us.dingl.VowSMPPlugin.Guis.LivesActionBar;
 import us.dingl.VowSMPPlugin.Items.LifeItem;
+import us.dingl.VowSMPPlugin.Items.PlayerTracker;
 import us.dingl.VowSMPPlugin.Items.RitualItem;
 import us.dingl.VowSMPPlugin.Leaderboard.Leaderboard;
 import us.dingl.VowSMPPlugin.Mythics.MythicManager;
@@ -94,6 +96,7 @@ public final class VowSMPPlugin extends JavaPlugin {
     private ResourcePackListener resourcePackListener;
     private MaceCooldownListener maceCooldown;
     private BountyManager bountyManager;
+    private PlayerTracker playerTracker;
 
     private GuiManager guiManager;
     private HeadCache headCache;
@@ -132,10 +135,12 @@ public final class VowSMPPlugin extends JavaPlugin {
         bountyManager = new BountyManager(this);
 
         updater = new Updater(this, getFile());
+        playerTracker = new PlayerTracker(this);
 
         registerCommands();
         registerListeners();
 
+        playerTracker.start();
         startGuis();
         headCache = new HeadCache(this);
         adminMenus = new AdminMenus(this);
@@ -199,6 +204,9 @@ public final class VowSMPPlugin extends JavaPlugin {
         }
         if (vowManager != null) {
             vowManager.stop();
+        }
+        if (playerTracker != null) {
+            playerTracker.stop();
         }
         if (headCache != null) {
             headCache.stop();
@@ -524,6 +532,7 @@ public final class VowSMPPlugin extends JavaPlugin {
             registrar.register(new SwapSubCommand(this).build().build(), "Use the Whimply 2 vow's swap");
             registrar.register(new MythicsSubCommand(this).build().build(), "See who holds each mythic item");
             registrar.register(new GearCommand().build().build());
+            registrar.register(new TrackerCommand(playerTracker).build().build());
         });
     }
 
@@ -540,6 +549,7 @@ public final class VowSMPPlugin extends JavaPlugin {
                 new AltarClickListener(this),
                 new TurtleMasterBan(this),
                 new GearMenu(this),
+                playerTracker,
                 maceCooldown,
                 bountyManager
         );
