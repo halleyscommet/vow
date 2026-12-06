@@ -88,7 +88,7 @@ public final class GearMenu implements Listener {
                 gear(Material.DIAMOND_SWORD, Enchantment.SHARPNESS, 3, Enchantment.LOOTING, 3, Enchantment.SWEEPING_EDGE, 3),
                 gear(Material.DIAMOND_AXE, Enchantment.SHARPNESS, 3, Enchantment.EFFICIENCY, 5),
                 gear(Material.DIAMOND_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.FORTUNE, 3),
-                gear(Material.DIAMOND_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.SILK_TOUCH, 1),
+                gear(Material.NETHERITE_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.SILK_TOUCH, 1),
                 gear(Material.DIAMOND_SHOVEL, Enchantment.EFFICIENCY, 5),
                 gear(Material.SHIELD),
                 enchanted(Material.BOW, Enchantment.POWER, 5, Enchantment.PUNCH, 2, Enchantment.FLAME, 1,
