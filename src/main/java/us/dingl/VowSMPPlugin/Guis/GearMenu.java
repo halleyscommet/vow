@@ -110,7 +110,7 @@ public final class GearMenu implements Listener {
                 armor(Material.DIAMOND_LEGGINGS, Enchantment.SWIFT_SNEAK, 3),
                 potion(Material.SPLASH_POTION, PotionType.STRONG_STRENGTH),
                 potion(Material.SPLASH_POTION, PotionType.LONG_SWIFTNESS),
-                potion(Material.SPLASH_POTION, PotionType.TURTLE_MASTER),
+                potion(Material.SPLASH_POTION, PotionType.STRONG_TURTLE_MASTER),
                 potion(Material.SPLASH_POTION, PotionType.LONG_FIRE_RESISTANCE),
                 potion(Material.SPLASH_POTION, PotionType.LONG_INVISIBILITY),
                 potion(Material.POTION, PotionType.STRONG_STRENGTH),
