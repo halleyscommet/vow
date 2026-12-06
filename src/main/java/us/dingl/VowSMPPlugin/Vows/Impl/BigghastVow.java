@@ -8,7 +8,6 @@ import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -22,53 +21,53 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
-import org.bukkit.util.Vector;
 import us.dingl.VowSMPPlugin.VowSMPPlugin;
 import us.dingl.VowSMPPlugin.Vows.TntMinecartBan;
 import us.dingl.VowSMPPlugin.Vows.TurtleMasterBan;
 import us.dingl.VowSMPPlugin.Vows.Vow;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /// moves through cobwebs at full speed. In exchange, 8 hearts instead of 10, and no Turtle Master
 /// (see TurtleMasterBan) or TNT minecarts (see TntMinecartBan).
 ///
 /// Players move client-side, so cancelling the slowdown on the server isn't enough - their own game would still
-/// slow them. So cobwebs right around them are sent to their client as air, with a cobweb block display (that only
-/// they can see) in the same spot so they still look like webs. Everyone else sees the real webs.
+/// slow them. So cobwebs they're likely to touch soon (see WebPredictor) are sent to their client as air, with a
+/// cobweb block display (that only they can see) in the same spot so they still look like webs. Everyone else sees
+/// the real webs.
 ///
 /// Displays can't be clicked, so swinging at a hidden web, or right-clicking one with a block, turns it back into a
 /// real web for them - they can break it or build against it. It's hidden again a couple of seconds after they stop.
 public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinecartBan.Banned {
 
     private static final double HEALTH_PENALTY = -4.0;
-    /// webs this close to their hitbox are hidden from them
-    private static final double MARGIN = 2.0;
-    /// how many ticks of their current movement to hide webs ahead of them, to cover ping and falling fast
-    private static final double LOOKAHEAD_TICKS = 4.0;
-    /// anything faster than this in a tick was a teleport, not movement
-    private static final double MAX_MOVE_PER_TICK = 4.0;
+    /// a hidden web stays hidden this long after it last looked likely, so a wobble in the prediction
+    /// doesn't flick it back to a real web just as they reach it
+    private static final int HOLD_TICKS = 10;
     /// how long a web they swung at or clicked stays real for them after the last swing or click
     private static final int REVEAL_TICKS = 40;
     private static final BlockData AIR = Material.AIR.createBlockData();
     private static final BlockData COBWEB = Material.COBWEB.createBlockData();
 
     private final NamespacedKey healthKey;
-    /// webs each holder currently sees as air, and the display standing in for each
-    private final Map<UUID, Map<Location, BlockDisplay>> hidden = new HashMap<>();
+    private final WebPredictor predictor = new WebPredictor();
+    /// webs each holder currently sees as air
+    private final Map<UUID, Map<Location, HiddenWeb>> hidden = new HashMap<>();
     /// webs each holder swung at or clicked, and the tick they get hidden again
     private final Map<UUID, Map<Location, Integer>> revealed = new HashMap<>();
     /// the tick each holder last hit an entity - that swing was at the entity, not a web
     private final Map<UUID, Integer> lastAttackTick = new HashMap<>();
-    /// where each holder was last tick, to tell which way they're moving
-    private final Map<UUID, Location> lastLocation = new HashMap<>();
+
+    /// a web shown to its holder as air, with the display standing in for it
+    private static final class HiddenWeb {
+        BlockDisplay display;
+        /// the tick it stops being hidden unless it looks likely again before then
+        int keepUntil;
+    }
 
     public BigghastVow(VowSMPPlugin plugin) {
         super(plugin);
@@ -184,10 +183,10 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
         Location web = hit.getHitBlock().getLocation();
         revealed.computeIfAbsent(id, k -> new HashMap<>()).put(web, Bukkit.getCurrentTick() + REVEAL_TICKS);
 
-        Map<Location, BlockDisplay> mine = hidden.get(id);
-        BlockDisplay display = mine == null ? null : mine.remove(web);
-        if (display != null) {
-            display.remove();
+        Map<Location, HiddenWeb> mine = hidden.get(id);
+        HiddenWeb was = mine == null ? null : mine.remove(web);
+        if (was != null) {
+            was.display.remove();
             // right away, so the rest of this click lands on it
             player.sendBlockChange(web, COBWEB);
         }
@@ -199,31 +198,36 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
             if (!has(player)) continue;
             UUID id = player.getUniqueId();
 
-            Set<Location> webs = websAround(player);
             Map<Location, Integer> shown = revealed.get(id);
             if (shown != null) {
                 shown.values().removeIf(until -> until <= now);
                 if (shown.isEmpty()) revealed.remove(id);
-                webs.removeAll(shown.keySet());
             }
 
-            Map<Location, BlockDisplay> mine = hidden.computeIfAbsent(id, k -> new HashMap<>());
-            Map<Location, BlockData> changes = new HashMap<>();
-            // out of range, revealed, broken, or in a world they've left
-            for (Iterator<Map.Entry<Location, BlockDisplay>> it = mine.entrySet().iterator(); it.hasNext(); ) {
-                Map.Entry<Location, BlockDisplay> entry = it.next();
-                Location old = entry.getKey();
-                if (webs.contains(old)) continue;
-                entry.getValue().remove();
-                if (old.getWorld().equals(player.getWorld())) changes.put(old, old.getBlock().getBlockData());
-                it.remove();
-            }
-            for (Location web : webs) {
-                // re-sent every tick, so a web the server re-sends (placed again, chunk reloaded) is hidden right away
-                changes.put(web, AIR);
-                BlockDisplay display = mine.get(web);
+            Map<Location, HiddenWeb> mine = hidden.computeIfAbsent(id, k -> new HashMap<>());
+            for (Location web : predictor.likelyWebs(player)) {
+                if (shown != null && shown.containsKey(web)) continue;
+                HiddenWeb entry = mine.computeIfAbsent(web, k -> new HiddenWeb());
                 // a display is dropped with its chunk, since it isn't saved
-                if (display == null || !display.isValid()) mine.put(web, spawnDisplay(player, web));
+                if (entry.display == null || !entry.display.isValid()) entry.display = spawnDisplay(player, web);
+                entry.keepUntil = now + HOLD_TICKS;
+            }
+
+            Map<Location, BlockData> changes = new HashMap<>();
+            for (Iterator<Map.Entry<Location, HiddenWeb>> it = mine.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<Location, HiddenWeb> entry = it.next();
+                Location web = entry.getKey();
+                boolean sameWorld = web.getWorld().equals(player.getWorld());
+                // still wanted, and still a web (not broken, chunk still there)
+                if (sameWorld && entry.getValue().keepUntil > now && (shown == null || !shown.containsKey(web))
+                        && web.isChunkLoaded() && web.getBlock().getType() == Material.COBWEB) {
+                    // re-sent every tick, so a web the server re-sends (placed again, chunk reloaded) is hidden right away
+                    changes.put(web, AIR);
+                    continue;
+                }
+                entry.getValue().display.remove();
+                if (sameWorld) changes.put(web, web.getBlock().getBlockData());
+                it.remove();
             }
 
             if (!changes.isEmpty()) player.sendMultiBlockChange(changes);
@@ -243,47 +247,18 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
         return display;
     }
 
-    /// every cobweb in their hitbox grown by MARGIN, stretched ahead in the direction they're moving
-    private Set<Location> websAround(Player player) {
-        Location now = player.getLocation();
-        Location last = lastLocation.put(player.getUniqueId(), now);
-        Vector motion = last != null && last.getWorld().equals(now.getWorld())
-                ? now.toVector().subtract(last.toVector())
-                : new Vector();
-        if (motion.length() > MAX_MOVE_PER_TICK) motion.zero();
-
-        BoundingBox box = player.getBoundingBox().expand(MARGIN).expandDirectional(motion.multiply(LOOKAHEAD_TICKS));
-        World world = player.getWorld();
-        int minY = Math.max(world.getMinHeight(), (int) Math.floor(box.getMinY()));
-        int maxY = Math.min(world.getMaxHeight() - 1, (int) Math.floor(box.getMaxY()));
-
-        Set<Location> webs = new HashSet<>();
-        for (int x = (int) Math.floor(box.getMinX()); x <= (int) Math.floor(box.getMaxX()); x++) {
-            for (int z = (int) Math.floor(box.getMinZ()); z <= (int) Math.floor(box.getMaxZ()); z++) {
-                // getBlockAt would load the chunk
-                if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
-                for (int y = minY; y <= maxY; y++) {
-                    if (world.getBlockAt(x, y, z).getType() == Material.COBWEB) {
-                        webs.add(new Location(world, x, y, z));
-                    }
-                }
-            }
-        }
-        return webs;
-    }
-
     /// puts back every web hidden from them and clears everything tracked for them
     private void showWebs(Player player) {
         UUID id = player.getUniqueId();
-        lastLocation.remove(id);
+        predictor.forget(id);
         revealed.remove(id);
         lastAttackTick.remove(id);
-        Map<Location, BlockDisplay> mine = hidden.remove(id);
+        Map<Location, HiddenWeb> mine = hidden.remove(id);
         if (mine == null) return;
 
         Map<Location, BlockData> changes = new HashMap<>();
-        mine.forEach((web, display) -> {
-            display.remove();
+        mine.forEach((web, entry) -> {
+            entry.display.remove();
             if (web.getWorld().equals(player.getWorld())) changes.put(web, web.getBlock().getBlockData());
         });
         if (!changes.isEmpty() && player.isOnline()) player.sendMultiBlockChange(changes);
