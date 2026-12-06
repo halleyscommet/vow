@@ -85,11 +85,11 @@ public final class GearMenu implements Listener {
         ItemStack[] items = {
                 // row 1: armor down the left, then weapons and tools
                 armor(Material.DIAMOND_HELMET, Enchantment.RESPIRATION, 3, Enchantment.AQUA_AFFINITY, 1),
-                gear(Material.NETHERITE_SWORD, Enchantment.SHARPNESS, 5, Enchantment.LOOTING, 3, Enchantment.SWEEPING_EDGE, 3),
-                gear(Material.NETHERITE_AXE, Enchantment.SHARPNESS, 5, Enchantment.EFFICIENCY, 5),
-                gear(Material.NETHERITE_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.FORTUNE, 3),
-                gear(Material.NETHERITE_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.SILK_TOUCH, 1),
-                gear(Material.NETHERITE_SHOVEL, Enchantment.EFFICIENCY, 5),
+                gear(Material.DIAMOND_SWORD, Enchantment.SHARPNESS, 3, Enchantment.LOOTING, 3, Enchantment.SWEEPING_EDGE, 3),
+                gear(Material.DIAMOND_AXE, Enchantment.SHARPNESS, 3, Enchantment.EFFICIENCY, 5),
+                gear(Material.DIAMOND_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.FORTUNE, 3),
+                gear(Material.DIAMOND_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.SILK_TOUCH, 1),
+                gear(Material.DIAMOND_SHOVEL, Enchantment.EFFICIENCY, 5),
                 gear(Material.SHIELD),
                 enchanted(Material.BOW, Enchantment.POWER, 5, Enchantment.PUNCH, 2, Enchantment.FLAME, 1,
                         Enchantment.UNBREAKING, 3, Enchantment.INFINITY, 1),
@@ -140,10 +140,10 @@ public final class GearMenu implements Listener {
         player.openInventory(inventory);
     }
 
-    /// Protection IV plus Unbreaking III and Mending, and whatever else is passed
+    /// Protection III plus Unbreaking III and Mending, and whatever else is passed
     private static ItemStack armor(Material type, Object... extra) {
         ItemStack item = gear(type, extra);
-        item.addEnchantment(Enchantment.PROTECTION, 4);
+        item.addEnchantment(Enchantment.PROTECTION, 3);
         return item;
     }
 
