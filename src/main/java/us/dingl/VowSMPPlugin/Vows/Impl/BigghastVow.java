@@ -13,9 +13,12 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -42,6 +45,9 @@ import java.util.UUID;
 ///
 /// Displays can't be clicked, so swinging at a hidden web, or right-clicking one with a block, turns it back into a
 /// real web for them - they can break it or build against it. It's hidden again a couple of seconds after they stop.
+/// While they hold a block, each hidden web also gets an interaction entity (a clickable hitbox nothing collides with),
+/// so their crosshair stops on it like a real web and their game never tries to place a block inside it. Only while
+/// holding a block, because the hitbox also swallows right-clicks - eating or throwing pearls at a web would fail.
 public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinecartBan.Banned {
 
     private static final double HEALTH_PENALTY = -4.0;
@@ -65,8 +71,15 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
     /// a web shown to its holder as air, with the display standing in for it
     private static final class HiddenWeb {
         BlockDisplay display;
+        /// only while they're holding a block, otherwise null
+        Interaction hitbox;
         /// the tick it stops being hidden unless it looks likely again before then
         int keepUntil;
+
+        void discard() {
+            if (display != null) display.remove();
+            if (hitbox != null) hitbox.remove();
+        }
     }
 
     public BigghastVow(VowSMPPlugin plugin) {
@@ -142,12 +155,42 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
         showWebs(event.getPlayer());
     }
 
-    /// runs before the swing that goes with it, so onSwing knows to leave the webs alone
+    /// runs before the swing that goes with it, so onSwing knows to leave the webs alone.
+    /// Hitting a web's hitbox means they're starting to break the web.
     @EventHandler
     public void onAttack(PrePlayerAttackEntityEvent event) {
-        if (has(event.getPlayer())) {
-            lastAttackTick.put(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
+        Player player = event.getPlayer();
+        if (!has(player)) return;
+        Location web = webWithHitbox(player, event.getAttacked());
+        if (web != null) {
+            event.setCancelled(true);
+            reveal(player, web);
+            return;
         }
+        lastAttackTick.put(player.getUniqueId(), Bukkit.getCurrentTick());
+    }
+
+    /// right-clicking a web's hitbox - makes it real so their next click builds against it
+    @EventHandler
+    public void onInteractHitbox(PlayerInteractEntityEvent event) {
+        Player player = event.getPlayer();
+        if (!has(player)) return;
+        Location web = webWithHitbox(player, event.getRightClicked());
+        if (web != null) {
+            event.setCancelled(true);
+            reveal(player, web);
+        }
+    }
+
+    /// the web this entity is the hitbox of, if it's one of this player's
+    private Location webWithHitbox(Player player, Entity entity) {
+        if (!(entity instanceof Interaction)) return null;
+        Map<Location, HiddenWeb> mine = hidden.get(player.getUniqueId());
+        if (mine == null) return null;
+        for (Map.Entry<Location, HiddenWeb> entry : mine.entrySet()) {
+            if (entity.equals(entry.getValue().hitbox)) return entry.getKey();
+        }
+        return null;
     }
 
     /// swinging at a hidden web (to break it) - also keeps it real while they're still mining it
@@ -170,7 +213,7 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
         revealTargetedWeb(event.getPlayer());
     }
 
-    /// if they're looking at a web within reach, makes it real for them for the next REVEAL_TICKS
+    /// if they're looking at a web within reach, makes it real for them
     private void revealTargetedWeb(Player player) {
         AttributeInstance range = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
         Location eye = player.getEyeLocation();
@@ -178,15 +221,18 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
         RayTraceResult hit = player.getWorld().rayTraceBlocks(eye, eye.getDirection(),
                 range == null ? 4.5 : range.getValue(), FluidCollisionMode.NEVER, false);
         if (hit == null || hit.getHitBlock() == null || hit.getHitBlock().getType() != Material.COBWEB) return;
+        reveal(player, hit.getHitBlock().getLocation());
+    }
 
+    /// makes this web real for them for the next REVEAL_TICKS
+    private void reveal(Player player, Location web) {
         UUID id = player.getUniqueId();
-        Location web = hit.getHitBlock().getLocation();
         revealed.computeIfAbsent(id, k -> new HashMap<>()).put(web, Bukkit.getCurrentTick() + REVEAL_TICKS);
 
         Map<Location, HiddenWeb> mine = hidden.get(id);
         HiddenWeb was = mine == null ? null : mine.remove(web);
         if (was != null) {
-            was.display.remove();
+            was.discard();
             // right away, so the rest of this click lands on it
             player.sendBlockChange(web, COBWEB);
         }
@@ -213,6 +259,8 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
                 entry.keepUntil = now + HOLD_TICKS;
             }
 
+            boolean holdingBlock = isBlock(player.getInventory().getItemInMainHand())
+                    || isBlock(player.getInventory().getItemInOffHand());
             Map<Location, BlockData> changes = new HashMap<>();
             for (Iterator<Map.Entry<Location, HiddenWeb>> it = mine.entrySet().iterator(); it.hasNext(); ) {
                 Map.Entry<Location, HiddenWeb> entry = it.next();
@@ -223,9 +271,10 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
                         && web.isChunkLoaded() && web.getBlock().getType() == Material.COBWEB) {
                     // re-sent every tick, so a web the server re-sends (placed again, chunk reloaded) is hidden right away
                     changes.put(web, AIR);
+                    updateHitbox(player, web, entry.getValue(), holdingBlock);
                     continue;
                 }
-                entry.getValue().display.remove();
+                entry.getValue().discard();
                 if (sameWorld) changes.put(web, web.getBlock().getBlockData());
                 it.remove();
             }
@@ -233,6 +282,34 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
             if (!changes.isEmpty()) player.sendMultiBlockChange(changes);
             if (mine.isEmpty()) hidden.remove(id);
         }
+    }
+
+    /// gives the web a hitbox while they hold a block, and takes it away when they don't
+    private void updateHitbox(Player player, Location web, HiddenWeb entry, boolean holdingBlock) {
+        boolean has = entry.hitbox != null && entry.hitbox.isValid();
+        if (holdingBlock && !has) {
+            entry.hitbox = spawnHitbox(player, web);
+        } else if (!holdingBlock && entry.hitbox != null) {
+            entry.hitbox.remove();
+            entry.hitbox = null;
+        }
+    }
+
+    /// a 1x1x1 hitbox filling the web's block, only this player can see (and so click)
+    private Interaction spawnHitbox(Player player, Location web) {
+        // interactions sit on the bottom middle of their box
+        Interaction hitbox = web.getWorld().spawn(web.clone().add(0.5, 0, 0.5), Interaction.class, i -> {
+            i.setInteractionWidth(1);
+            i.setInteractionHeight(1);
+            i.setVisibleByDefault(false);
+            i.setPersistent(false);
+        });
+        player.showEntity(plugin, hitbox);
+        return hitbox;
+    }
+
+    private static boolean isBlock(ItemStack item) {
+        return !item.getType().isAir() && item.getType().isBlock();
     }
 
     /// a cobweb only this player can see, filling the block exactly like the real one
@@ -258,7 +335,7 @@ public class BigghastVow extends Vow implements TurtleMasterBan.Banned, TntMinec
 
         Map<Location, BlockData> changes = new HashMap<>();
         mine.forEach((web, entry) -> {
-            entry.display.remove();
+            entry.discard();
             if (web.getWorld().equals(player.getWorld())) changes.put(web, web.getBlock().getBlockData());
         });
         if (!changes.isEmpty() && player.isOnline()) player.sendMultiBlockChange(changes);
