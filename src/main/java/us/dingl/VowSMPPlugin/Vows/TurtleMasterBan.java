@@ -1,13 +1,10 @@
 package us.dingl.VowSMPPlugin.Vows;
 
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
@@ -22,7 +19,7 @@ import java.util.Set;
 
 /// players with a vow that implements {@link Banned} can't drink, throw or shoot Turtle Master,
 /// and other people's splash and lingering Turtle Master potions and tipped arrows don't affect them.
-public final class TurtleMasterBan implements Listener {
+public final class TurtleMasterBan extends VowBan {
 
     /// marker for vows that come with the ban
     public interface Banned {}
@@ -30,15 +27,8 @@ public final class TurtleMasterBan implements Listener {
     private static final Set<PotionType> TURTLE_MASTER =
             Set.of(PotionType.TURTLE_MASTER, PotionType.LONG_TURTLE_MASTER, PotionType.STRONG_TURTLE_MASTER);
 
-    private final VowSMPPlugin plugin;
-
     public TurtleMasterBan(VowSMPPlugin plugin) {
-        this.plugin = plugin;
-    }
-
-    private boolean isBanned(LivingEntity entity) {
-        return entity instanceof Player player && plugin.getVowManager().getVows(player.getUniqueId()).stream()
-                .anyMatch(vow -> vow instanceof Banned);
+        super(plugin, Banned.class, "Turtle Master");
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -94,10 +84,6 @@ public final class TurtleMasterBan implements Listener {
                 && event.getHitEntity() instanceof LivingEntity hit && isBanned(hit)) {
             arrow.setBasePotionType(null);
         }
-    }
-
-    private static void denied(Player player) {
-        player.sendActionBar(Component.text("You can't use Turtle Master", NamedTextColor.RED));
     }
 
     private static boolean isTurtleMaster(ItemStack item) {

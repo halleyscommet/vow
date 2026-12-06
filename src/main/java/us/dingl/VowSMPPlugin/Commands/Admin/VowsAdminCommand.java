@@ -19,6 +19,7 @@ import us.dingl.VowSMPPlugin.VowSMPPlugin;
 import us.dingl.VowSMPPlugin.Vows.Vow;
 import us.dingl.VowSMPPlugin.Vows.VowManager;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,7 +47,14 @@ public class VowsAdminCommand implements SubCommand {
                                 .then(vowArgument().executes(this::remove))))
                 .then(Commands.literal("clear")
                         .then(Commands.argument("player", ArgumentTypes.player())
-                                .executes(this::clear)));
+                                .executes(this::clear)))
+                // extra-vow-lives in the config
+                .then(Commands.literal("slots")
+                        .executes(this::showSlots)
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("lives", StringArgumentType.greedyString())
+                                        .executes(this::setSlots)))
+                        .then(Commands.literal("clear").executes(ctx -> applySlots(ctx, List.of()))));
     }
 
     private RequiredArgumentBuilder<CommandSourceStack, String> vowArgument() {
@@ -65,6 +73,54 @@ public class VowsAdminCommand implements SubCommand {
             ctx.getSource().getSender().sendMessage(Component.text("Unknown vow: " + vowId, NamedTextColor.RED));
         }
         return vow;
+    }
+
+    private int showSlots(CommandContext<CommandSourceStack> ctx) {
+        ctx.getSource().getSender().sendMessage(describeSlots(plugin.getVowManager().getExtraSlotLives()));
+        ctx.getSource().getSender().sendMessage(Component.text(
+                "Change with /vow admin vows slots set <lives...> (e.g. \"0\" or \"0 7\"), or slots clear for 1 slot each.",
+                NamedTextColor.GRAY));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /// lives as numbers split by spaces or commas, each 0 to MAX_LIVES
+    private int setSlots(CommandContext<CommandSourceStack> ctx) {
+        List<Integer> lives = new ArrayList<>();
+        for (String part : StringArgumentType.getString(ctx, "lives").split("[\\s,]+")) {
+            if (part.isEmpty()) continue;
+            int value;
+            try {
+                value = Integer.parseInt(part);
+            } catch (NumberFormatException e) {
+                value = -1;
+            }
+            if (value < 0 || value > VowSMPPlugin.MAX_LIVES) {
+                ctx.getSource().getSender().sendMessage(Component.text("Not a life count from 0 to "
+                        + VowSMPPlugin.MAX_LIVES + ": " + part, NamedTextColor.RED));
+                return 0;
+            }
+            lives.add(value);
+        }
+        return applySlots(ctx, lives);
+    }
+
+    private int applySlots(CommandContext<CommandSourceStack> ctx, List<Integer> lives) {
+        plugin.getVowManager().setExtraSlotLives(lives);
+        CommandSender sender = ctx.getSource().getSender();
+        sender.sendMessage(describeSlots(plugin.getVowManager().getExtraSlotLives()));
+        sender.sendMessage(Component.text("Anyone online with more vows than slots lost their newest ones.",
+                NamedTextColor.GRAY));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /// e.g. "Vow slots: 2 for everyone, +1 at 7 lives (extra-vow-lives: [0, 7])"
+    private static Component describeSlots(List<Integer> lives) {
+        // lives can't go below 0, so a 0 is a slot everyone always has
+        long base = 1 + lives.stream().filter(n -> n == 0).count();
+        StringBuilder text = new StringBuilder("Vow slots: " + base + " for everyone");
+        lives.stream().filter(n -> n > 0).forEach(n -> text.append(", +1 at ").append(n).append(" lives"));
+        text.append(" (extra-vow-lives: ").append(lives).append(")");
+        return Component.text(text.toString(), NamedTextColor.YELLOW);
     }
 
     private int list(CommandContext<CommandSourceStack> ctx) {

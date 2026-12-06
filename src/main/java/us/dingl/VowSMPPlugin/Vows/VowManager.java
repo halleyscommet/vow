@@ -99,6 +99,19 @@ public class VowManager implements Listener {
         return slots;
     }
 
+    /// the life counts under extra-vow-lives - each one unlocks another slot while a player has at least that many
+    public List<Integer> getExtraSlotLives() {
+        return plugin.getConfig().getIntegerList(ConfigKey.EXTRA_VOW_LIVES.getPath());
+    }
+
+    /// replaces extra-vow-lives (sorted). Anyone online who now has fewer slots loses their newest vows,
+    /// same as losing lives; anyone offline loses them when they next join.
+    public void setExtraSlotLives(List<Integer> lives) {
+        plugin.getConfig().set(ConfigKey.EXTRA_VOW_LIVES.getPath(), lives.stream().sorted().toList());
+        plugin.saveConfig();
+        Bukkit.getOnlinePlayers().forEach(p -> enforceSlots(p.getUniqueId()));
+    }
+
     /// the fewest lives that unlock another slot past the ones they have now, or -1 if there are no more
     public int livesForNextSlot(UUID id) {
         int lives = plugin.getPlayerLives(id);

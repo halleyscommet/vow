@@ -39,6 +39,7 @@ import us.dingl.VowSMPPlugin.Ritual.Altar;
 import us.dingl.VowSMPPlugin.Ritual.Storm;
 import us.dingl.VowSMPPlugin.Update.Updater;
 import us.dingl.VowSMPPlugin.Vows.Impl.AuroraVow;
+import us.dingl.VowSMPPlugin.Vows.Impl.BigghastVow;
 import us.dingl.VowSMPPlugin.Vows.Impl.CharlotteVow;
 import us.dingl.VowSMPPlugin.Vows.Impl.ColleraVow;
 import us.dingl.VowSMPPlugin.Vows.Impl.GoodwyllVow;
@@ -54,6 +55,7 @@ import us.dingl.VowSMPPlugin.Vows.Impl.TwoLifeDeathVow;
 import us.dingl.VowSMPPlugin.Vows.Impl.Whimply2Vow;
 import us.dingl.VowSMPPlugin.Vows.Impl.WhimplyVow;
 import us.dingl.VowSMPPlugin.Vows.Impl.Ice2Vow;
+import us.dingl.VowSMPPlugin.Vows.TntMinecartBan;
 import us.dingl.VowSMPPlugin.Vows.TurtleMasterBan;
 import us.dingl.VowSMPPlugin.Vows.VowManager;
 import us.dingl.VowSMPPlugin.Items.Abilities.AbilityManager;
@@ -505,6 +507,7 @@ public final class VowSMPPlugin extends JavaPlugin {
         vowManager.register(new Whimply2Vow(this));
         vowManager.register(new Ice2Vow(this));
         vowManager.register(new Guru2Vow(this));
+        vowManager.register(new BigghastVow(this));
         // new vows go here
     }
 
@@ -548,6 +551,7 @@ public final class VowSMPPlugin extends JavaPlugin {
                 //new CombatLogListener(),
                 new AltarClickListener(this),
                 new TurtleMasterBan(this),
+                new TntMinecartBan(this),
                 new GearMenu(this),
                 playerTracker,
                 maceCooldown,
