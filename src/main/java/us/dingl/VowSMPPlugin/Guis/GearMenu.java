@@ -85,11 +85,11 @@ public final class GearMenu implements Listener {
         ItemStack[] items = {
                 // row 1: armor down the left, then weapons and tools
                 armor(Material.DIAMOND_HELMET, Enchantment.RESPIRATION, 3, Enchantment.AQUA_AFFINITY, 1),
-                gear(Material.DIAMOND_SWORD, Enchantment.SHARPNESS, 3, Enchantment.LOOTING, 3, Enchantment.SWEEPING_EDGE, 3),
-                gear(Material.DIAMOND_AXE, Enchantment.SHARPNESS, 3, Enchantment.EFFICIENCY, 5),
+                gear(Material.NETHERITE_SWORD, Enchantment.SHARPNESS, 5, Enchantment.LOOTING, 3, Enchantment.SWEEPING_EDGE, 3),
+                gear(Material.NETHERITE_AXE, Enchantment.SHARPNESS, 5, Enchantment.EFFICIENCY, 5),
                 gear(Material.DIAMOND_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.FORTUNE, 3),
                 gear(Material.NETHERITE_PICKAXE, Enchantment.EFFICIENCY, 5, Enchantment.SILK_TOUCH, 1),
-                gear(Material.DIAMOND_SHOVEL, Enchantment.EFFICIENCY, 5),
+                gear(Material.NETHERITE_SHOVEL, Enchantment.EFFICIENCY, 5),
                 gear(Material.SHIELD),
                 enchanted(Material.BOW, Enchantment.POWER, 5, Enchantment.PUNCH, 2, Enchantment.FLAME, 1,
                         Enchantment.UNBREAKING, 3, Enchantment.INFINITY, 1),
@@ -106,14 +106,14 @@ public final class GearMenu implements Listener {
                 new ItemStack(Material.FIREWORK_ROCKET, 64),
                 new ItemStack(Material.GOLDEN_CARROT, 64),
 
-                // row 3: potions - Strength II and Speed I at most
+                // row 3: potions - Strength, Speed and Fire Resistance are all level I, extended
                 armor(Material.DIAMOND_LEGGINGS, Enchantment.SWIFT_SNEAK, 3),
-                potion(Material.SPLASH_POTION, PotionType.STRONG_STRENGTH),
+                potion(Material.SPLASH_POTION, PotionType.LONG_STRENGTH),
                 potion(Material.SPLASH_POTION, PotionType.LONG_SWIFTNESS),
                 potion(Material.SPLASH_POTION, PotionType.STRONG_TURTLE_MASTER),
                 potion(Material.SPLASH_POTION, PotionType.LONG_FIRE_RESISTANCE),
                 potion(Material.SPLASH_POTION, PotionType.LONG_INVISIBILITY),
-                potion(Material.POTION, PotionType.STRONG_STRENGTH),
+                potion(Material.POTION, PotionType.LONG_STRENGTH),
                 potion(Material.POTION, PotionType.LONG_SWIFTNESS),
                 potion(Material.POTION, PotionType.LONG_FIRE_RESISTANCE),
 
@@ -135,6 +135,8 @@ public final class GearMenu implements Listener {
                 new ItemStack(Material.TNT_MINECART),
                 new ItemStack(Material.POWERED_RAIL, 64),
                 new ItemStack(Material.MACE),
+                new ItemStack(Material.LEVER, 64),
+                new ItemStack(Material.TOTEM_OF_UNDYING),
         };
         inventory.setContents(items);
         player.openInventory(inventory);
