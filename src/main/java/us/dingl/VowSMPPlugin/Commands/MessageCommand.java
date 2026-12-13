@@ -28,7 +28,7 @@ import java.util.Set;
 /// action bar. Anyone not in ALLOWED doesn't see the command at all.
 public final class MessageCommand implements Listener {
 
-    private static final Set<String> ALLOWED = Set.of("_wolfhaley");
+    private static final Set<String> ALLOWED = Set.of("_wolfhaley", "ishkabibily");
     /// same trick as GearMenu: Paper shows every command in /help, so the help topics are tied to a
     /// permission that's off for everyone and handed only to ALLOWED
     private static final String HELP_PERMISSION = "vow.c";
