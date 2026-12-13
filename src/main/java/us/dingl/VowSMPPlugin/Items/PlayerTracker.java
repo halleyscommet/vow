@@ -51,7 +51,7 @@ import java.util.UUID;
 /// Handed out by TrackerCommand, which only ALLOWED can see.
 public final class PlayerTracker implements Listener {
 
-    private static final Set<String> ALLOWED = Set.of("_wolfhaley");
+    private static final Set<String> ALLOWED = Set.of("_wolfhaley", "redr0s");
     /// same trick as GearMenu: Paper shows every command in /help, so the help topics are tied to a
     /// permission that's off for everyone and handed only to ALLOWED
     private static final String HELP_PERMISSION = "vow.tracker";
