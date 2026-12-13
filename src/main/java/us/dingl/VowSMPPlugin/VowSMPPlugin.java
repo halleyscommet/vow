@@ -23,6 +23,7 @@ import us.dingl.VowSMPPlugin.Commands.WithdrawCommand;
 import us.dingl.VowSMPPlugin.Guis.AdminMenus;
 import us.dingl.VowSMPPlugin.Guis.GearMenu;
 import us.dingl.VowSMPPlugin.Guis.HeadCache;
+import us.dingl.VowSMPPlugin.Guis.KitMenu;
 import us.dingl.VowSMPPlugin.Guis.LivesActionBar;
 import us.dingl.VowSMPPlugin.Items.LifeItem;
 import us.dingl.VowSMPPlugin.Items.PlayerTracker;
@@ -102,6 +103,7 @@ public final class VowSMPPlugin extends JavaPlugin {
     private MaceCooldownListener maceCooldown;
     private BountyManager bountyManager;
     private PlayerTracker playerTracker;
+    private KitMenu kitMenu;
     private PrivateMessages privateMessages;
     private PublicMessages publicMessages;
     private MessageCommand messageCommand;
@@ -144,6 +146,7 @@ public final class VowSMPPlugin extends JavaPlugin {
 
         updater = new Updater(this, getFile());
         playerTracker = new PlayerTracker(this);
+        kitMenu = new KitMenu(this);
         privateMessages = new PrivateMessages(this);
         publicMessages = new PublicMessages(this);
         messageCommand = new MessageCommand(this, privateMessages, publicMessages);
@@ -280,6 +283,10 @@ public final class VowSMPPlugin extends JavaPlugin {
 
     public HeadCache getHeadCache() {
         return headCache;
+    }
+
+    public KitMenu getKitMenu() {
+        return kitMenu;
     }
 
     public Storm getStorm() {
@@ -571,6 +578,7 @@ public final class VowSMPPlugin extends JavaPlugin {
                 new TntMinecartBan(this),
                 new GearMenu(this),
                 playerTracker,
+                kitMenu,
                 messageCommand,
                 maceCooldown,
                 bountyManager

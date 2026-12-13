@@ -9,6 +9,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 import us.dingl.VowSMPPlugin.ConfigKey;
 import us.dingl.VowSMPPlugin.VowSMPPlugin;
@@ -62,6 +63,11 @@ public class VowManager implements Listener {
 
     public Vow getVowById(String id) {
         return vows.get(id.toLowerCase(Locale.ROOT));
+    }
+
+    /// true if this is any vow's soulbound item
+    public boolean isSoulbound(ItemStack item) {
+        return vows.values().stream().anyMatch(vow -> vow instanceof SoulboundItemVow v && v.isSoulbound(item));
     }
 
     /// every vow the player has, oldest first. Empty if none.

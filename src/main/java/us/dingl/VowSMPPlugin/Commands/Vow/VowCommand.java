@@ -27,6 +27,7 @@ public class VowCommand {
         subCommands.add(new SwapSubCommand(plugin));
         subCommands.add(new TrustSubCommand(plugin));
         subCommands.add(new MythicsSubCommand(plugin));
+        subCommands.add(new KitSubCommand(plugin));
         // everything admin-only lives under here
         subCommands.add(new AdminCommand(plugin));
         // future subcommands go here
