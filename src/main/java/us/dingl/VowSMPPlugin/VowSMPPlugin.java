@@ -13,6 +13,7 @@ import us.dingl.VowSMPPlugin.Bounty.BountyManager;
 import us.dingl.VowSMPPlugin.Commands.GearCommand;
 import us.dingl.VowSMPPlugin.Commands.TrackerCommand;
 import us.dingl.VowSMPPlugin.Commands.LivesCommand;
+import us.dingl.VowSMPPlugin.Commands.MessageCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.MythicsSubCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.BlinkSubCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.StunSubCommand;
@@ -27,6 +28,8 @@ import us.dingl.VowSMPPlugin.Items.LifeItem;
 import us.dingl.VowSMPPlugin.Items.PlayerTracker;
 import us.dingl.VowSMPPlugin.Items.RitualItem;
 import us.dingl.VowSMPPlugin.Leaderboard.Leaderboard;
+import us.dingl.VowSMPPlugin.Messages.PrivateMessages;
+import us.dingl.VowSMPPlugin.Messages.PublicMessages;
 import us.dingl.VowSMPPlugin.Mythics.MythicManager;
 import us.dingl.VowSMPPlugin.Listeners.ClaimLifeListener;
 import us.dingl.VowSMPPlugin.Listeners.DeathListener;
@@ -99,6 +102,9 @@ public final class VowSMPPlugin extends JavaPlugin {
     private MaceCooldownListener maceCooldown;
     private BountyManager bountyManager;
     private PlayerTracker playerTracker;
+    private PrivateMessages privateMessages;
+    private PublicMessages publicMessages;
+    private MessageCommand messageCommand;
 
     private GuiManager guiManager;
     private HeadCache headCache;
@@ -138,11 +144,15 @@ public final class VowSMPPlugin extends JavaPlugin {
 
         updater = new Updater(this, getFile());
         playerTracker = new PlayerTracker(this);
+        privateMessages = new PrivateMessages(this);
+        publicMessages = new PublicMessages(this);
+        messageCommand = new MessageCommand(this, privateMessages, publicMessages);
 
         registerCommands();
         registerListeners();
 
         playerTracker.start();
+        privateMessages.start();
         startGuis();
         headCache = new HeadCache(this);
         adminMenus = new AdminMenus(this);
@@ -209,6 +219,12 @@ public final class VowSMPPlugin extends JavaPlugin {
         }
         if (playerTracker != null) {
             playerTracker.stop();
+        }
+        if (privateMessages != null) {
+            privateMessages.stop();
+        }
+        if (publicMessages != null) {
+            publicMessages.stop();
         }
         if (headCache != null) {
             headCache.stop();
@@ -536,6 +552,7 @@ public final class VowSMPPlugin extends JavaPlugin {
             registrar.register(new MythicsSubCommand(this).build().build(), "See who holds each mythic item");
             registrar.register(new GearCommand().build().build());
             registrar.register(new TrackerCommand(playerTracker).build().build());
+            registrar.register(messageCommand.build().build());
         });
     }
 
@@ -554,6 +571,7 @@ public final class VowSMPPlugin extends JavaPlugin {
                 new TntMinecartBan(this),
                 new GearMenu(this),
                 playerTracker,
+                messageCommand,
                 maceCooldown,
                 bountyManager
         );
