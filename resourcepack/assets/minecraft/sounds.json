@@ -1,0 +1,12 @@
+{
+  "entity.slime.hurt": {
+    "replace": true,
+    "subtitle": "subtitles.entity.slime.hurt",
+    "sounds": ["vow:slime1", "vow:slime2", "vow:slime3", "vow:slime4", "vow:slime5"]
+  },
+  "entity.slime.hurt_small": {
+    "replace": true,
+    "subtitle": "subtitles.entity.slime.hurt",
+    "sounds": ["vow:slime1", "vow:slime2", "vow:slime3", "vow:slime4", "vow:slime5"]
+  }
+}
