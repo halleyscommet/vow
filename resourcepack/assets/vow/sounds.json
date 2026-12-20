@@ -1,0 +1,11 @@
+{
+  "slime": {
+    "subtitle": "Slime noise",
+    "sounds": ["vow:slime1", "vow:slime2", "vow:slime3", "vow:slime4", "vow:slime5"]
+  },
+  "slime1": { "subtitle": "Slime noise", "sounds": ["vow:slime1"] },
+  "slime2": { "subtitle": "Slime noise", "sounds": ["vow:slime2"] },
+  "slime3": { "subtitle": "Slime noise", "sounds": ["vow:slime3"] },
+  "slime4": { "subtitle": "Slime noise", "sounds": ["vow:slime4"] },
+  "slime5": { "subtitle": "Slime noise", "sounds": ["vow:slime5"] }
+}
