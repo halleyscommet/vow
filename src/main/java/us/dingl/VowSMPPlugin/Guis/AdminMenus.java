@@ -6,14 +6,18 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import us.dingl.VowSMPPlugin.Commands.Admin.HuntAdminCommand;
+import us.dingl.VowSMPPlugin.Hunt.HuntManager;
 import us.dingl.VowSMPPlugin.Leaderboard.Leaderboard;
 import us.dingl.VowSMPPlugin.Listeners.ResourcePackListener;
 import us.dingl.VowSMPPlugin.Listeners.ResourcePackListener.Pack;
@@ -38,9 +42,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /// the /vow admin panel, built on PaperGUI. Menus are built once and reused - everything shown is read
 /// when the item renders, and list menus redraw every second so changes made elsewhere show up.
@@ -86,6 +92,7 @@ public final class AdminMenus {
     private final Menu player;
     private final Menu lives;
     private final Menu vowPicker;
+    private final Menu targetPicker;
     private final Menu vows;
     private final Menu mythics;
     private final ItemBuilderMenus itemBuilder;
@@ -93,6 +100,7 @@ public final class AdminMenus {
     public AdminMenus(VowSMPPlugin plugin) {
         this.plugin = plugin;
         this.vowPicker = buildVowPicker();
+        this.targetPicker = buildTargetPicker();
         this.lives = buildLives();
         this.player = buildPlayer();
         this.players = buildPlayers();
@@ -115,12 +123,16 @@ public final class AdminMenus {
 
     private Menu buildMain() {
         return Menu.builder("vow_admin")
-                .rows(3)
+                .rows(6)
                 .title("Vow Admin")
+                .updateInterval(REFRESH_TICKS)
                 .pattern(
                         "#########",
-                        "PVMILK#SR",
-                        "########U")
+                        "#P#V#M#I#",
+                        "#########",
+                        "#L#K#S#R#",
+                        "#########",
+                        "###T#C##U")
                 .bind('#', filler())
                 .bind('P', Button.of(item(Material.PLAYER_HEAD, "<gold><b>Players",
                         "<gray>Lives, vows and immortals"), ctx -> navigate(ctx, players)))
@@ -175,6 +187,8 @@ public final class AdminMenus {
                             ctx.refresh();
                         })
                         .build())
+                .bind('T', rollTargetsButton())
+                .bind('C', compassesButton())
                 .bind('U', Button.of(ctx -> ui("ui_update", item(Material.RECOVERY_COMPASS, "<aqua><b>Check for Updates",
                         "<gray>Current version: " + plugin.getPluginMeta().getVersion(),
                         "<gray>Downloads the latest release,",
@@ -185,6 +199,129 @@ public final class AdminMenus {
                     plugin.getUpdater().update(ctx.player());
                 }))
                 .build();
+    }
+
+    // the target event
+
+    /// doesn't say who got who, so admins who are playing too aren't spoiled
+    private Button rollTargetsButton() {
+        return Button.builder()
+                .item(ctx -> {
+                    HuntManager hunt = plugin.getHuntManager();
+                    int count = hunt.getTargets().size();
+                    List<String> lore = new ArrayList<>();
+                    lore.add("<gray>Gives everyone online a random");
+                    lore.add("<gray>player to track, with no overlap");
+                    lore.add(count == 0 ? "<dark_gray>Nobody has a target yet" : "<gray>Players with a target: <white>" + count);
+                    lore.add("");
+                    if (hunt.isActive()) {
+                        lore.add("<red>Turn the compasses off first");
+                    } else {
+                        lore.add("<gray>Click: <white>" + (count == 0 ? "roll" : "re-roll everyone"));
+                        if (count > 0) lore.add("<gray>Shift right click: <red>clear all");
+                    }
+                    return item(Material.TARGET, "<gold><b>Roll Targets", lore.toArray(String[]::new));
+                })
+                .on(ClickKind.LEFT, this::rollTargets)
+                .on(ClickKind.RIGHT, this::rollTargets)
+                .on(ClickKind.SHIFT_RIGHT, ctx -> {
+                    (plugin.getHuntManager().clear() ? UiSound.REMOVE : UiSound.ERROR).play(ctx.player());
+                    ctx.refresh();
+                })
+                .build();
+    }
+
+    private void rollTargets(ClickContext ctx) {
+        if (plugin.getHuntManager().roll()) {
+            UiSound.SUCCESS.play(ctx.player());
+        } else {
+            UiSound.ERROR.play(ctx.player());
+            ctx.player().sendMessage(Component.text(plugin.getHuntManager().isActive()
+                    ? "Turn the tracking compasses off before rolling again."
+                    : "Rolling targets needs at least 2 players online.", NamedTextColor.RED));
+        }
+        ctx.refresh();
+    }
+
+    private Button compassesButton() {
+        return Button.builder()
+                .item(ctx -> {
+                    boolean active = plugin.getHuntManager().isActive();
+                    ItemStack item = item(Material.COMPASS,
+                            "<gold><b>Tracking Compasses: " + (active ? "<green>On" : "<red>Off"),
+                            "<gray>Everyone with a target carries a compass",
+                            "<gray>that shows their target's coordinates",
+                            "<gray>Click to " + (active ? "take them back" : "hand them out"));
+                    if (active) item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+                    return item;
+                })
+                .onClick(ctx -> {
+                    HuntManager hunt = plugin.getHuntManager();
+                    boolean enable = !hunt.isActive();
+                    if (hunt.setActive(enable)) {
+                        (enable ? UiSound.ON : UiSound.OFF).play(ctx.player());
+                    } else {
+                        UiSound.ERROR.play(ctx.player());
+                        ctx.player().sendMessage(Component.text("Nobody has a target yet - roll them first.", NamedTextColor.RED));
+                    }
+                    ctx.refresh();
+                })
+                .build();
+    }
+
+    /// who this player is tracking
+    private ItemStack targetItem(UUID id) {
+        UUID target = plugin.getHuntManager().getTarget(id);
+        if (target == null) {
+            return item(Material.TARGET, "<gray><b>No Target", "<gray>Not tracking anyone", "<gray>Click to pick someone");
+        }
+        return plugin.getHeadCache().head(target, text("<gold><b>Target: " + plugin.getPlayerName(target)),
+                List.of(text("<gray>Who they're tracking in the event"), text("<gray>Click to change")));
+    }
+
+    private Menu buildTargetPicker() {
+        return listMenu("vow_admin_target_picker", "Pick a Target", Pagination.builder("targets")
+                .slots(Slots.range(0, 44))
+                .items(ctx -> {
+                    UUID id = target(ctx);
+                    HuntManager hunt = plugin.getHuntManager();
+                    // everyone online, plus anyone in the event who logged off
+                    Set<UUID> choices = Bukkit.getOnlinePlayers().stream().map(Entity::getUniqueId).collect(Collectors.toSet());
+                    choices.addAll(hunt.getTargets().keySet());
+                    choices.addAll(hunt.getTargets().values());
+                    choices.remove(id);
+
+                    List<Button> buttons = new ArrayList<>();
+                    buttons.add(Button.of(item(Material.BARRIER, "<red><b>No Target", "<gray>They won't track anyone"),
+                            click -> pickTarget(click, null)));
+                    choices.stream()
+                            .sorted(Comparator.comparing(choice -> plugin.getPlayerName(choice).toLowerCase()))
+                            .forEach(choice -> buttons.add(Button.of(c -> targetChoiceItem(id, choice),
+                                    click -> pickTarget(click, choice))));
+                    return buttons;
+                })
+                .build());
+    }
+
+    private ItemStack targetChoiceItem(UUID id, UUID choice) {
+        UUID hunter = plugin.getHuntManager().getHunter(choice);
+        List<Component> lore = new ArrayList<>();
+        if (Bukkit.getPlayer(choice) == null) lore.add(text("<dark_gray>Offline"));
+        if (id.equals(hunter)) {
+            lore.add(text("<green>Their current target"));
+        } else {
+            lore.add(text(hunter == null ? "<dark_gray>Nobody is tracking them"
+                    : "<gray>Tracked by: <white>" + plugin.getPlayerName(hunter)));
+            lore.add(text("<gray>Click to pick"));
+            if (hunter != null) lore.add(text("<dark_gray>" + plugin.getPlayerName(hunter) + " gets someone else if possible"));
+        }
+        return plugin.getHeadCache().head(choice, text("<white>" + plugin.getPlayerName(choice)), lore);
+    }
+
+    private void pickTarget(ClickContext ctx, UUID target) {
+        (target == null ? UiSound.REMOVE : UiSound.SUCCESS).play(ctx.player());
+        HuntAdminCommand.setTarget(plugin, ctx.player(), target(ctx), target);
+        ctx.back();
     }
 
     // players
@@ -211,19 +348,23 @@ public final class AdminMenus {
 
     private Menu buildPlayer() {
         return Menu.builder("vow_admin_player")
-                .rows(3)
+                .rows(6)
                 .title(ctx -> Component.text(plugin.getPlayerName(target(ctx))))
                 .updateInterval(REFRESH_TICKS)
                 .pattern(
+                        "####H####",
                         "#########",
-                        "H#L#V#I#K",
-                        "B#######G")
+                        "#L#V#I#K#",
+                        "#########",
+                        "###G#T###",
+                        "B########")
                 .bind('#', filler())
                 .bind('B', backButton())
                 .bind('H', Button.of(ctx -> playerHead(target(ctx)), ctx -> { }))
                 .bind('L', Button.of(ctx -> livesItem(target(ctx), "<gray>Click to change"),
                         ctx -> openFor(ctx, lives, target(ctx))))
                 .bind('V', Button.of(ctx -> vowsItem(target(ctx)), ctx -> openFor(ctx, vowPicker, target(ctx))))
+                .bind('T', Button.of(ctx -> targetItem(target(ctx)), ctx -> openFor(ctx, targetPicker, target(ctx))))
                 .bind('I', Button.builder()
                         .item(ctx -> isImmortal(target(ctx))
                                 ? item(Material.TOTEM_OF_UNDYING, "<green><b>Immortal",

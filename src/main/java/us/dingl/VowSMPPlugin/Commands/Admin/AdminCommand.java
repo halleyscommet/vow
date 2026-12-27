@@ -30,6 +30,7 @@ public class AdminCommand implements SubCommand {
                 new LeaderboardAdminCommand(plugin),
                 new KillsAdminCommand(plugin),
                 new BountyAdminCommand(plugin),
+                new HuntAdminCommand(plugin),
                 new PackAdminCommand(plugin),
                 new RitualAdminCommand(plugin),
                 new StatsAdminCommand(plugin),

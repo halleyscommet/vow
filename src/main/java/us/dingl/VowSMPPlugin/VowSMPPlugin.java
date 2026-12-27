@@ -25,6 +25,7 @@ import us.dingl.VowSMPPlugin.Guis.GearMenu;
 import us.dingl.VowSMPPlugin.Guis.HeadCache;
 import us.dingl.VowSMPPlugin.Guis.KitMenu;
 import us.dingl.VowSMPPlugin.Guis.LivesActionBar;
+import us.dingl.VowSMPPlugin.Hunt.HuntManager;
 import us.dingl.VowSMPPlugin.Items.LifeItem;
 import us.dingl.VowSMPPlugin.Items.PlayerTracker;
 import us.dingl.VowSMPPlugin.Items.RitualItem;
@@ -102,6 +103,7 @@ public final class VowSMPPlugin extends JavaPlugin {
     private ResourcePackListener resourcePackListener;
     private MaceCooldownListener maceCooldown;
     private BountyManager bountyManager;
+    private HuntManager huntManager;
     private PlayerTracker playerTracker;
     private KitMenu kitMenu;
     private PrivateMessages privateMessages;
@@ -143,6 +145,7 @@ public final class VowSMPPlugin extends JavaPlugin {
         registerAbilities();
 
         bountyManager = new BountyManager(this);
+        huntManager = new HuntManager(this);
 
         updater = new Updater(this, getFile());
         playerTracker = new PlayerTracker(this);
@@ -155,6 +158,7 @@ public final class VowSMPPlugin extends JavaPlugin {
         registerListeners();
 
         playerTracker.start();
+        huntManager.start();
         privateMessages.start();
         startGuis();
         headCache = new HeadCache(this);
@@ -222,6 +226,9 @@ public final class VowSMPPlugin extends JavaPlugin {
         }
         if (playerTracker != null) {
             playerTracker.stop();
+        }
+        if (huntManager != null) {
+            huntManager.stop();
         }
         if (privateMessages != null) {
             privateMessages.stop();
@@ -303,6 +310,10 @@ public final class VowSMPPlugin extends JavaPlugin {
 
     public BountyManager getBountyManager() {
         return bountyManager;
+    }
+
+    public HuntManager getHuntManager() {
+        return huntManager;
     }
 
     public AbilityManager getAbilityManager() {
@@ -581,7 +592,8 @@ public final class VowSMPPlugin extends JavaPlugin {
                 kitMenu,
                 messageCommand,
                 maceCooldown,
-                bountyManager
+                bountyManager,
+                huntManager
         );
     }
 

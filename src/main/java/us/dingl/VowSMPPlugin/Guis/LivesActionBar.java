@@ -64,6 +64,8 @@ public final class LivesActionBar {
     }
 
     private void show(Player player) {
+        // the target event's compass shows coordinates here while it's held
+        if (plugin.getHuntManager().isHoldingCompass(player)) return;
         // sending nothing (instead of an empty bar) leaves other plugins' action bar messages alone
         Component text = build(player);
         if (text != null) {

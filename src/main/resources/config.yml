@@ -35,6 +35,10 @@ mace-cooldown: 5
 # uuids holding the event bounty (gold name). It moves to whoever kills them.
 # Managed with /vow admin bounty or a player's page in /vow admin
 bounty-holders: []
+# the target event: hunter uuid -> uuid of who they're tracking, and whether the compasses are out.
+# Managed with /vow admin hunt or the panel in /vow admin
+hunt-active: false
+hunt-targets: {}
 # what happens when a mythic changes hands
 mythic-transfer:
   broadcast: true
