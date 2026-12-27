@@ -23,6 +23,7 @@ import us.dingl.VowSMPPlugin.VowSMPPlugin;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 /// the item can only be used once every so often. Uses vanilla's use_cooldown component, so the client
@@ -153,6 +154,15 @@ public class CooldownAbility extends ItemAbility {
         startedOnTick.clear();
         startedOnTick.put(clickKey, tick);
         return true;
+    }
+
+    /// how long until this item is ready, as this player sees it (0 = ready). Empty if it has no Cooldown.
+    public OptionalInt remainingTicks(Player player, ItemStack item) {
+        Map<String, String> settings = settings(item);
+        if (settings == null || !settings.containsKey(GROUP)) return OptionalInt.empty();
+
+        NamespacedKey group = groupKey(settings);
+        return OptionalInt.of(Math.max(remainingTicks(group.getKey()), player.getCooldown(group)));
     }
 
     /// true (and shows the cooldown) if this item is one of ours and hasn't come off cooldown yet

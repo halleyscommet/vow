@@ -41,6 +41,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 
@@ -130,6 +131,16 @@ public final class PlayerTracker implements Listener {
 
     public static boolean isAllowed(Player player) {
         return ALLOWED.contains(player.getName().toLowerCase(Locale.ROOT));
+    }
+
+    /// how long the tracker book they're carrying has left to recharge (0 = ready). Empty if they have none.
+    public OptionalInt remainingTicks(Player player) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (!isTracker(item)) continue;
+            long remaining = item.getType() == Material.BOOK ? readyAt(item) - System.currentTimeMillis() : 0;
+            return OptionalInt.of((int) Math.max(0, remaining / 50));
+        }
+        return OptionalInt.empty();
     }
 
     private void grantHelp(Player player) {

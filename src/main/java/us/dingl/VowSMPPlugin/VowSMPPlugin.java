@@ -33,6 +33,7 @@ import us.dingl.VowSMPPlugin.Leaderboard.Leaderboard;
 import us.dingl.VowSMPPlugin.Messages.PrivateMessages;
 import us.dingl.VowSMPPlugin.Messages.PublicMessages;
 import us.dingl.VowSMPPlugin.Mythics.MythicManager;
+import us.dingl.VowSMPPlugin.Mod.ModBridge;
 import us.dingl.VowSMPPlugin.Listeners.ClaimLifeListener;
 import us.dingl.VowSMPPlugin.Listeners.DeathListener;
 import us.dingl.VowSMPPlugin.Listeners.LoginListener;
@@ -164,6 +165,7 @@ public final class VowSMPPlugin extends JavaPlugin {
         headCache = new HeadCache(this);
         adminMenus = new AdminMenus(this);
         headCache.start();
+        new ModBridge(this, (CooldownAbility) abilityManager.getAbility("cooldown"), playerTracker, kitMenu).start();
 
         // worlds might not exist yet during onEnable, so spawn the leaderboards next tick
         getServer().getScheduler().runTask(this, () -> {

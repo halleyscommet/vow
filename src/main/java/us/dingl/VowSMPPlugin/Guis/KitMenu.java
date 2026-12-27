@@ -184,6 +184,11 @@ public final class KitMenu implements Listener {
         return new NamespacedKey(plugin, "s1_" + player.getUniqueId());
     }
 
+    /// how long until this player can claim the kit again, 0 if they can now
+    public int remainingTicks(Player player) {
+        return (int) Math.max(0, remaining(player) / 50);
+    }
+
     private long remaining(Player player) {
         return storage().getOrDefault(readyAtKey(player), PersistentDataType.LONG, 0L) - System.currentTimeMillis();
     }
