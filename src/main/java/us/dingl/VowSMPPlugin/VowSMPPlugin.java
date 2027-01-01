@@ -230,6 +230,9 @@ public final class VowSMPPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (cullingShop != null) {
+            cullingShop.closeAll();
+        }
         if (storm != null) {
             storm.shutdown();
         }

@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -38,11 +39,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/// the point shop. Players right click a shop villager and get the trading screen, but points aren't items, so
-/// the trades can't be completed the vanilla way: picking one puts the item in the output slot, and clicking it
-/// there spends the points and hands over a copy. Admins stock it from /vow admin (CullingMenus).
+/// the point shop. Players right click a shop villager and get the trading screen. Points aren't items, so picking
+/// a trade fills the payment slot with a stand-in price tag, which makes the item show up like any trade. Clicking
+/// it spends the points and hands over a copy. Admins stock it from /vow admin (CullingMenus).
 public final class CullingShop implements Listener {
 
+    private static final int PAYMENT_SLOT = 0;
     private static final int RESULT_SLOT = 2;
 
     /// one thing for sale
@@ -141,6 +143,15 @@ public final class CullingShop implements Listener {
         return villager.getPersistentDataContainer().has(villagerKey, PersistentDataType.BYTE);
     }
 
+    /// invulnerable mobs can still be hit from creative, so cancel that too. /kill still works
+    @EventHandler(ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Villager villager && isShop(villager)
+                && event.getCause() != EntityDamageEvent.DamageCause.KILL) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onInteract(PlayerInteractEntityEvent event) {
         if (!(event.getRightClicked() instanceof Villager villager) || !isShop(villager)) return;
@@ -173,6 +184,13 @@ public final class CullingShop implements Listener {
                 .build(player);
         view.open();
         sessions.put(player.getUniqueId(), new Session(view, shown));
+        player.sendMessage(Component.text("You have " + points(player) + " points. Pick a trade on the left, "
+                + "then click the item on the right to buy it.", NamedTextColor.GOLD));
+    }
+
+    private int points(Player player) {
+        CullingState.Entry entry = manager.state().get(player.getUniqueId());
+        return entry == null ? 0 : entry.points();
     }
 
     private static MerchantRecipe recipe(Listing listing) {
@@ -200,26 +218,46 @@ public final class CullingShop implements Listener {
         Session session = session(player, event.getView().getTopInventory());
         if (session == null) return;
 
-        event.setCancelled(true);
+        // the server is about to move whatever's in the payment slots into their inventory
+        clear(session);
         int index = event.getIndex();
-        if (index < 0 || index >= session.listings.size()) return;
+        if (index < 0 || index >= session.listings.size()) {
+            event.setCancelled(true);
+            return;
+        }
         session.selected = index;
-        // after the server is done handling the selection, which empties the output slot
+        int price = session.listings.get(index).price();
+        if (points(player) < price) {
+            deny(player, "That costs " + price + " points and you have " + points(player) + ".");
+        }
+        // after the server is done handling the selection
         Bukkit.getScheduler().runTask(plugin, () -> showSelected(player, session));
+    }
+
+    /// the payment slot only holds a price tag, which nobody should end up with
+    private static void clear(Session session) {
+        Inventory top = session.view.getTopInventory();
+        for (int slot = PAYMENT_SLOT; slot <= RESULT_SLOT; slot++) {
+            top.setItem(slot, null);
+        }
     }
 
     private void showSelected(Player player, Session session) {
         if (sessions.get(player.getUniqueId()) != session) return;
         Listing listing = session.listings.get(session.selected);
-        CullingState.Entry entry = manager.state().get(player.getUniqueId());
-        int points = entry == null ? 0 : entry.points();
+        int points = points(player);
+        clear(session);
+        if (points < listing.price()) {
+            player.updateInventory();
+            return;
+        }
+        session.view.getTopInventory().setItem(PAYMENT_SLOT, priceTag(listing.price()));
 
         ItemStack display = listing.item().clone();
         display.editMeta(meta -> {
             List<Component> lore = new ArrayList<>(meta.hasLore() ? meta.lore() : List.of());
             lore.add(Component.empty());
-            lore.add(line("Click to buy for " + listing.price() + " points",
-                    points >= listing.price() ? NamedTextColor.GREEN : NamedTextColor.RED));
+            lore.add(line("Click to buy for " + listing.price() + " points", NamedTextColor.GREEN));
             lore.add(line("You have " + points, NamedTextColor.GRAY));
             meta.lore(lore);
         });
@@ -262,7 +300,7 @@ public final class CullingShop implements Listener {
                 .forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
         player.playSound(player, Sound.ENTITY_VILLAGER_YES, 1f, 1f);
         player.sendMessage(Component.text("Bought for " + listing.price() + " points. You have "
-                + manager.state().get(player.getUniqueId()).points() + " left.", NamedTextColor.GREEN));
+                + points(player) + " left.", NamedTextColor.GREEN));
         // next tick, since changing inventories while the click is being handled gets undone
         Bukkit.getScheduler().runTask(plugin, () -> showSelected(player, session));
     }
@@ -277,8 +315,18 @@ public final class CullingShop implements Listener {
         Player player = (Player) event.getPlayer();
         Session session = session(player, event.getView().getTopInventory());
         if (session == null) return;
-        session.view.getTopInventory().setItem(RESULT_SLOT, null);
+        clear(session);
         sessions.remove(player.getUniqueId());
+    }
+
+    /// on disable, so an open shop doesn't hand back its price tag with nothing listening
+    public void closeAll() {
+        for (Map.Entry<UUID, Session> open : List.copyOf(sessions.entrySet())) {
+            clear(open.getValue());
+            Player player = Bukkit.getPlayer(open.getKey());
+            if (player != null) player.closeInventory();
+        }
+        sessions.clear();
     }
 
     private static void deny(Player player, String message) {
