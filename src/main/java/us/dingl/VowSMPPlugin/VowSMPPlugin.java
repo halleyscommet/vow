@@ -10,6 +10,9 @@ import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import us.dingl.VowSMPPlugin.Bounty.BountyManager;
+import us.dingl.VowSMPPlugin.Culling.CullingManager;
+import us.dingl.VowSMPPlugin.Culling.CullingShop;
+import us.dingl.VowSMPPlugin.Culling.CullingWatch;
 import us.dingl.VowSMPPlugin.Commands.GearCommand;
 import us.dingl.VowSMPPlugin.Commands.TrackerCommand;
 import us.dingl.VowSMPPlugin.Commands.LivesCommand;
@@ -96,6 +99,9 @@ public final class VowSMPPlugin extends JavaPlugin {
 
     private Leaderboard leaderboard;
     private Leaderboard killsLeaderboard;
+    private Leaderboard cullingLeaderboard;
+    private CullingManager cullingManager;
+    private CullingShop cullingShop;
     private Storm storm;
     private VowManager vowManager;
     private MythicManager mythicManager;
@@ -131,6 +137,7 @@ public final class VowSMPPlugin extends JavaPlugin {
 
         leaderboard = Leaderboard.immortals(this);
         killsLeaderboard = Leaderboard.kills(this);
+        cullingLeaderboard = Leaderboard.culling(this);
         storm = new Storm(this);
         LifeItem.init(this);
         RitualItem.init(this);
@@ -147,6 +154,8 @@ public final class VowSMPPlugin extends JavaPlugin {
 
         bountyManager = new BountyManager(this);
         huntManager = new HuntManager(this);
+        cullingManager = new CullingManager(this);
+        cullingShop = new CullingShop(this, cullingManager);
 
         updater = new Updater(this, getFile());
         playerTracker = new PlayerTracker(this);
@@ -171,6 +180,7 @@ public final class VowSMPPlugin extends JavaPlugin {
         getServer().getScheduler().runTask(this, () -> {
             leaderboard.refresh();
             killsLeaderboard.refresh();
+            cullingLeaderboard.refresh();
             bountyManager.start();
         });
 
@@ -316,6 +326,18 @@ public final class VowSMPPlugin extends JavaPlugin {
 
     public HuntManager getHuntManager() {
         return huntManager;
+    }
+
+    public CullingManager getCullingManager() {
+        return cullingManager;
+    }
+
+    public CullingShop getCullingShop() {
+        return cullingShop;
+    }
+
+    public Leaderboard getCullingLeaderboard() {
+        return cullingLeaderboard;
     }
 
     public AbilityManager getAbilityManager() {
@@ -595,7 +617,10 @@ public final class VowSMPPlugin extends JavaPlugin {
                 messageCommand,
                 maceCooldown,
                 bountyManager,
-                huntManager
+                huntManager,
+                cullingManager,
+                new CullingWatch(cullingManager),
+                cullingShop
         );
     }
 

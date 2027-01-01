@@ -96,6 +96,7 @@ public final class AdminMenus {
     private final Menu vows;
     private final Menu mythics;
     private final ItemBuilderMenus itemBuilder;
+    private final CullingMenus culling;
 
     public AdminMenus(VowSMPPlugin plugin) {
         this.plugin = plugin;
@@ -107,6 +108,7 @@ public final class AdminMenus {
         this.vows = buildVows();
         this.mythics = buildMythics();
         this.itemBuilder = new ItemBuilderMenus(plugin, this);
+        this.culling = new CullingMenus(plugin, this);
         this.main = buildMain();
     }
 
@@ -129,7 +131,7 @@ public final class AdminMenus {
                 .pattern(
                         "#########",
                         "#P#V#M#I#",
-                        "#########",
+                        "####G####",
                         "#L#K#S#R#",
                         "#########",
                         "###T#C##U")
@@ -187,6 +189,8 @@ public final class AdminMenus {
                             ctx.refresh();
                         })
                         .build())
+                .bind('G', Button.of(item(Material.GOLDEN_SWORD, "<dark_red><b>Culling Games",
+                        "<gray>Tiers, points, shop and board"), ctx -> navigate(ctx, culling.main())))
                 .bind('T', rollTargetsButton())
                 .bind('C', compassesButton())
                 .bind('U', Button.of(ctx -> ui("ui_update", item(Material.RECOVERY_COMPASS, "<aqua><b>Check for Updates",
@@ -684,7 +688,7 @@ public final class AdminMenus {
     // shared pieces
 
     /// left click turns the board on/off, right click moves it above the block the viewer is looking at
-    private Button leaderboardButton(Leaderboard board, String label, Material icon, String... extraLore) {
+    Button leaderboardButton(Leaderboard board, String label, Material icon, String... extraLore) {
         return Button.builder()
                 .item(ctx -> {
                     boolean enabled = board.isEnabled();
@@ -763,7 +767,7 @@ public final class AdminMenus {
                 .build();
     }
 
-    private Button backButton() {
+    Button backButton() {
         return Button.of(ui("ui_back", item(Material.OAK_DOOR, "<white>Back")), ctx -> {
             UiSound.CLICK.play(ctx.player());
             ctx.back();
@@ -808,7 +812,7 @@ public final class AdminMenus {
         ctx.refresh();
     }
 
-    private void navigate(ClickContext ctx, Menu menu) {
+    void navigate(ClickContext ctx, Menu menu) {
         UiSound.CLICK.play(ctx.player());
         ctx.open(menu);
     }

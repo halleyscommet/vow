@@ -39,6 +39,19 @@ bounty-holders: []
 # Managed with /vow admin hunt or the panel in /vow admin
 hunt-active: false
 hunt-targets: {}
+# the Culling Games. Managed with /vow admin culling or the panel in /vow admin.
+culling:
+  active: false
+  paused: false
+  # starting points for each tier an admin can give a player
+  tier-points:
+    1: 40
+    2: 30
+    3: 20
+    4: 10
+  # Discord webhook for alerts. Keep it out of the repo: anyone with the URL can post to the channel.
+  # Set it on the server with /vow admin culling webhook set <url>
+  webhook: ""
 # what happens when a mythic changes hands
 mythic-transfer:
   broadcast: true

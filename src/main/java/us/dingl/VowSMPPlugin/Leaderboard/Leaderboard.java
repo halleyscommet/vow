@@ -12,9 +12,11 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.persistence.PersistentDataType;
 import us.dingl.VowSMPPlugin.ConfigKey;
+import us.dingl.VowSMPPlugin.Culling.CullingState;
 import us.dingl.VowSMPPlugin.VowSMPPlugin;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,6 +57,13 @@ public final class Leaderboard {
     public static Leaderboard kills(VowSMPPlugin plugin) {
         return new Leaderboard(plugin, "vow_kills_leaderboard", ConfigKey.KILLS_LEADERBOARD_ENABLED,
                 ConfigKey.KILLS_LEADERBOARD_X, ConfigKey.KILLS_LEADERBOARD_Y, ConfigKey.KILLS_LEADERBOARD_Z, Leaderboard::killsText);
+    }
+
+    /// the Culling Games: everyone still in with their points, then (in red) who's out
+    public static Leaderboard culling(VowSMPPlugin plugin) {
+        return new Leaderboard(plugin, "vow_culling_leaderboard", ConfigKey.CULLING_LEADERBOARD_ENABLED,
+                ConfigKey.CULLING_LEADERBOARD_X, ConfigKey.CULLING_LEADERBOARD_Y, ConfigKey.CULLING_LEADERBOARD_Z,
+                Leaderboard::cullingText);
     }
 
     public boolean isEnabled() {
@@ -182,6 +191,27 @@ public final class Leaderboard {
                 .map(entry -> plugin.getPlayerName(entry.getKey()) + ": " + entry.getValue())
                 .toList();
         return title("Most Kills").append(body(lines, NamedTextColor.WHITE));
+    }
+
+    private static Component cullingText(VowSMPPlugin plugin) {
+        CullingState state = plugin.getCullingManager().state();
+        var playing = state.entries().entrySet().stream().filter(entry -> entry.getValue().playing()).toList();
+        List<String> in = playing.stream()
+                .filter(entry -> !entry.getValue().out())
+                .sorted(Comparator.comparingInt((Map.Entry<UUID, CullingState.Entry> entry) -> entry.getValue().points()).reversed())
+                .map(entry -> plugin.getPlayerName(entry.getKey()) + ": " + entry.getValue().points())
+                .toList();
+        List<String> out = playing.stream()
+                .filter(entry -> entry.getValue().out())
+                .map(entry -> plugin.getPlayerName(entry.getKey()))
+                .toList();
+
+        Component text = title(state.isPaused() ? "The Culling Games (Paused)" : "The Culling Games")
+                .append(body(in, NamedTextColor.WHITE));
+        if (!out.isEmpty()) {
+            text = text.append(Component.text("\n\n")).append(body(out, NamedTextColor.RED));
+        }
+        return text;
     }
 
     private static Component title(String title) {
