@@ -17,6 +17,7 @@ import us.dingl.VowSMPPlugin.Commands.GearCommand;
 import us.dingl.VowSMPPlugin.Commands.TrackerCommand;
 import us.dingl.VowSMPPlugin.Commands.LivesCommand;
 import us.dingl.VowSMPPlugin.Commands.MessageCommand;
+import us.dingl.VowSMPPlugin.Commands.ShopCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.MythicsSubCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.BlinkSubCommand;
 import us.dingl.VowSMPPlugin.Commands.Vow.StunSubCommand;
@@ -181,6 +182,7 @@ public final class VowSMPPlugin extends JavaPlugin {
             leaderboard.refresh();
             killsLeaderboard.refresh();
             cullingLeaderboard.refresh();
+            cullingShop.removeOldVillagers();
             bountyManager.start();
         });
 
@@ -595,6 +597,7 @@ public final class VowSMPPlugin extends JavaPlugin {
             registrar.register(new StunSubCommand(this).build().build(), "Use the Jax vow's stun");
             registrar.register(new SwapSubCommand(this).build().build(), "Use the Whimply 2 vow's swap");
             registrar.register(new MythicsSubCommand(this).build().build(), "See who holds each mythic item");
+            registrar.register(new ShopCommand(this).build().build(), "Spend Culling Games points");
             registrar.register(new GearCommand().build().build());
             registrar.register(new TrackerCommand(playerTracker).build().build());
             registrar.register(messageCommand.build().build());

@@ -78,7 +78,7 @@ final class CullingMenus {
                 .pattern(
                         "#########",
                         "#S#P#L#T#",
-                        "#H#O#V#W#",
+                        "##H#O#W##",
                         "B########")
                 .bind('#', AdminMenus.filler())
                 .bind('B', admin.backButton())
@@ -90,8 +90,7 @@ final class CullingMenus {
                         "<gray>How many points each tier starts with"), ctx -> admin.navigate(ctx, tiers)))
                 .bind('H', admin.leaderboardButton(plugin.getCullingLeaderboard(), "Culling Board", Material.OAK_SIGN))
                 .bind('O', Button.of(AdminMenus.item(Material.EMERALD, "<green><b>Shop Stock",
-                        "<gray>What's for sale and what it costs"), ctx -> admin.navigate(ctx, stock)))
-                .bind('V', villagerButton())
+                        "<gray>What's for sale in /shop"), ctx -> admin.navigate(ctx, stock)))
                 .bind('W', Button.of(ctx -> manager().webhook().isSet()
                         ? AdminMenus.item(Material.BELL, "<green><b>Webhook: Set", "<gray>Click to send a test message")
                         : AdminMenus.item(Material.BELL, "<red><b>Webhook: Not Set", "<gray>Nobody gets alerted until you run",
@@ -146,21 +145,6 @@ final class CullingMenus {
                     boolean pause = !manager().state().isPaused();
                     (manager().setPaused(pause) ? (pause ? UiSound.OFF : UiSound.ON) : UiSound.ERROR).play(ctx.player());
                     ctx.refresh();
-                })
-                .build();
-    }
-
-    private Button villagerButton() {
-        return Button.builder()
-                .item(AdminMenus.item(Material.VILLAGER_SPAWN_EGG, "<green><b>Shop Villager",
-                        "<gray>Left click: <white>spawn one where you stand",
-                        "<gray>Shift right click: <red>remove all nearby"))
-                .on(ClickKind.LEFT, ctx -> {
-                    shop().spawnVillager(ctx.player().getLocation());
-                    UiSound.SUCCESS.play(ctx.player());
-                })
-                .on(ClickKind.SHIFT_RIGHT, ctx -> {
-                    (shop().removeVillagers() > 0 ? UiSound.REMOVE : UiSound.ERROR).play(ctx.player());
                 })
                 .build();
     }

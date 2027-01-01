@@ -11,7 +11,6 @@ import io.papermc.paper.command.brigadier.Commands;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 import us.dingl.VowSMPPlugin.Commands.Vow.CommandUtil;
 import us.dingl.VowSMPPlugin.Commands.Vow.SubCommand;
 import us.dingl.VowSMPPlugin.Culling.CullingManager;
@@ -77,19 +76,6 @@ public class CullingAdminCommand implements SubCommand {
                                 .executes(ctx -> result(sender(ctx),
                                         manager().setWebhook(StringArgumentType.getString(ctx, "url").trim()),
                                         "Webhook saved.", "That isn't a Discord webhook URL.")))))
-                .then(Commands.literal("villager")
-                        .then(Commands.literal("spawn").executes(ctx -> {
-                            if (!(sender(ctx) instanceof Player player)) {
-                                return result(sender(ctx), false, "", "Only a player can do that.");
-                            }
-                            plugin.getCullingShop().spawnVillager(player.getLocation());
-                            return result(player, true, "Spawned a shop villager.", "");
-                        }))
-                        .then(Commands.literal("remove").executes(ctx -> {
-                            int removed = plugin.getCullingShop().removeVillagers();
-                            return result(sender(ctx), removed > 0, "Removed " + removed + " shop villager(s).",
-                                    "No shop villagers in loaded chunks.");
-                        })))
                 .then(LeaderboardCommands.build("board", "Culling Games board", plugin.getCullingLeaderboard()));
     }
 

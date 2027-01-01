@@ -17,6 +17,8 @@ public final class Permissions {
     public static final String SWAP = "vow.swap";
     public static final String MYTHICS = "vow.mythics";
 
+    public static final String SHOP = "vow.shop";
+
     /// ops: /vow admin and everything under it
     public static final String ADMIN = "vow.admin";
 
@@ -31,6 +33,8 @@ public final class Permissions {
         add(pm, STUN, PermissionDefault.TRUE, "Use the Jax vow's stun");
         add(pm, SWAP, PermissionDefault.TRUE, "Use the Whimply 2 vow's swap");
         add(pm, MYTHICS, PermissionDefault.TRUE, "See who holds each mythic item");
+
+        add(pm, SHOP, PermissionDefault.TRUE, "Open the Culling Games point shop");
 
         add(pm, ADMIN, PermissionDefault.OP, "Use the admin panel and /vow admin commands");
     }

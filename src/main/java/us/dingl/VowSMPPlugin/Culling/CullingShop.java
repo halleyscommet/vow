@@ -4,23 +4,19 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
-import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.TradeSelectEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
@@ -39,7 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/// the point shop. Players right click a shop villager and get the trading screen. Points aren't items, so picking
+/// the point shop. /shop opens a villager trading screen with no villager behind it. Points aren't items, so picking
 /// a trade fills the payment slot with a stand-in price tag, which makes the item show up like any trade. Clicking
 /// it spends the points and hands over a copy. Admins stock it from /vow admin (CullingMenus).
 public final class CullingShop implements Listener {
@@ -108,55 +104,21 @@ public final class CullingShop implements Listener {
         if (listings.removeIf(listing -> listing.id().equals(id))) save();
     }
 
-    // villagers
+    // 1.7.0 and 1.7.1 opened the shop from a villager in the world, so take any of those away
 
-    public void spawnVillager(Location location) {
-        location.getWorld().spawn(location, Villager.class, villager -> {
-            villager.customName(Component.text("Culling Shop", NamedTextColor.GOLD, TextDecoration.BOLD));
-            villager.setCustomNameVisible(true);
-            villager.setProfession(Villager.Profession.LIBRARIAN);
-            villager.setAI(false);
-            villager.setInvulnerable(true);
-            villager.setSilent(true);
-            villager.setCollidable(false);
-            villager.setPersistent(true);
-            villager.setRemoveWhenFarAway(false);
-            villager.getPersistentDataContainer().set(villagerKey, PersistentDataType.BYTE, (byte) 1);
-        });
+    public void removeOldVillagers() {
+        Bukkit.getWorlds().forEach(world -> removeOldVillagers(world.getEntities()));
     }
 
-    /// only finds the ones in loaded chunks. Returns how many were removed
-    public int removeVillagers() {
-        int removed = 0;
-        for (World world : Bukkit.getWorlds()) {
-            for (Villager villager : world.getEntitiesByClass(Villager.class)) {
-                if (isShop(villager)) {
-                    villager.remove();
-                    removed++;
-                }
-            }
-        }
-        return removed;
-    }
-
-    private boolean isShop(Villager villager) {
-        return villager.getPersistentDataContainer().has(villagerKey, PersistentDataType.BYTE);
-    }
-
-    /// invulnerable mobs can still be hit from creative, so cancel that too. /kill still works
-    @EventHandler(ignoreCancelled = true)
-    public void onDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Villager villager && isShop(villager)
-                && event.getCause() != EntityDamageEvent.DamageCause.KILL) {
-            event.setCancelled(true);
-        }
+    private void removeOldVillagers(List<Entity> entities) {
+        entities.stream()
+                .filter(entity -> entity.getPersistentDataContainer().has(villagerKey, PersistentDataType.BYTE))
+                .forEach(Entity::remove);
     }
 
     @EventHandler
-    public void onInteract(PlayerInteractEntityEvent event) {
-        if (!(event.getRightClicked() instanceof Villager villager) || !isShop(villager)) return;
-        event.setCancelled(true); // no vanilla trading, name tags or leads
-        if (event.getHand() == EquipmentSlot.HAND) open(event.getPlayer());
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        removeOldVillagers(event.getEntities());
     }
 
     // the trading screen
@@ -184,8 +146,7 @@ public final class CullingShop implements Listener {
                 .build(player);
         view.open();
         sessions.put(player.getUniqueId(), new Session(view, shown));
-        player.sendMessage(Component.text("You have " + points(player) + " points. Pick a trade on the left, "
-                + "then click the item on the right to buy it.", NamedTextColor.GOLD));
+        player.sendMessage(Component.text("You have " + points(player) + " points.", NamedTextColor.GOLD));
     }
 
     private int points(Player player) {
